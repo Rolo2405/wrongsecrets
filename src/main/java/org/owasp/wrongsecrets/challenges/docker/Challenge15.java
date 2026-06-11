@@ -65,16 +65,19 @@ public class Challenge15 implements Challenge {
       SecretKeySpec keySpec = new SecretKeySpec(key, "AES");
       int gcmTagLengthInBytes = 16;
       int gcmIVLengthInBytes = 12;
-      byte[] initializationVector = new byte[gcmIVLengthInBytes];
-      Arrays.fill(
-          initializationVector,
-          (byte) 0); // done for "poor-man's convergent encryption", please check actual convergent
-      // cryptosystems for better implementation ;-)
+
+      byte[] decodedCipherText = Base64.getDecoder().decode(cipherText.getBytes(StandardCharsets.UTF_8));
+      if (decodedCipherText.length < gcmIVLengthInBytes + gcmTagLengthInBytes) {
+        return Challenges.ErrorResponses.DECRYPTION_ERROR;
+      }
+
+      byte[] initializationVector = Arrays.copyOfRange(decodedCipherText, 0, gcmIVLengthInBytes);
+      byte[] encryptedPayload = Arrays.copyOfRange(decodedCipherText, gcmIVLengthInBytes, decodedCipherText.length);
+
       GCMParameterSpec gcmParameterSpec =
           new GCMParameterSpec(gcmTagLengthInBytes * 8, initializationVector);
       cipher.init(Cipher.DECRYPT_MODE, keySpec, gcmParameterSpec);
-      byte[] plainTextBytes =
-          cipher.doFinal(Base64.getDecoder().decode(cipherText.getBytes(StandardCharsets.UTF_8)));
+      byte[] plainTextBytes = cipher.doFinal(encryptedPayload);
       return new String(plainTextBytes, StandardCharsets.UTF_8);
     } catch (Exception e) {
       log.warn("Exception with Challenge 15", e);
